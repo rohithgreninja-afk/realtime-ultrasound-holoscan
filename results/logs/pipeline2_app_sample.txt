@@ -1,0 +1,30 @@
+[info] [fragment.cpp:1142] Loading extensions from configs...
+[info] [gxf_executor.cpp:566] Creating context
+[info] [gxf_executor.cpp:2780] Activating Graph...
+[info] [entity_pool.cpp:134] EntityPool::GetShared: created new shared pool for context 0x1a299010 with capacity 256
+[info] [gxf_executor.cpp:2921] Running Graph...
+[info] [gxf_executor.cpp:2923] Waiting for completion...
+[info] [greedy_scheduler.cpp:191] Scheduling 4 entities
+[info] [greedy_scheduler.cpp:405] Scheduler stopped: Some entities are waiting for execution, but there are no periodic or async entities to get out of the deadlock.
+[info] [greedy_scheduler.cpp:435] Scheduler finished.
+[info] [gxf_executor.cpp:2930] Deactivating Graph...
+[info] [gxf_executor.cpp:2939] Graph execution finished.
+das_beamform_planewave CUDA library loaded from ~/das_planewave_src/das_beamform_planewave.so
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
+=== Plane Wave Beamforming Pipeline ===
+Real-time acceleration demonstration -- CIRS040GSE / CIRS073_RUMC
+No classification stage: this dataset has no diagnostic labels.
+
+DataSourceOp will run for 1 frame(s)
+Plane wave header loaded (low_attenuation): 3 angles, 128 elements, fs=31.25 MHz, pitch=0.195 mm, c=1540 m/s
+Found 1 frame(s) in low_attenuation
+BeamformingOp ready -- plane wave DAS, CUDA (GPU Coder), 1 angle(s) per frame
+OutputOp ready -- saving frames to /tmp/p2_app/pipeline2_frames
+Frame 0: USDATA_20220330104648803.mat  41.3 ms  -> frame_0000.png
+
+=== Plane Wave Pipeline Summary ===
+Frames processed: 1
+Mean frame time:  41.3 ms
+Throughput:       24.2 fps (mean)
+Results saved to: /tmp/p2_app/pipeline2_frames
+[info] [gxf_executor.cpp:601] Destroying context

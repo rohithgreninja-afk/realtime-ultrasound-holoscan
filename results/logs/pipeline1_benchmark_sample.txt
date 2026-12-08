@@ -1,4 +1,5 @@
 aline CUDA library loaded from ~/project/aline_cuda_src/aline_reconstruct.so
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
 === Phase 6 Pipeline Benchmark ===
 OASBUD : <repo>/data/sample/OASBUD_sample.mat
 Model  : <repo>/MATLAB Codes/trainedMobileNetV2_mega.onnx
@@ -6,7 +7,7 @@ Output : /tmp/p1_sample/pipeline1_benchmark
 Beamforming backend : CUDA (GPU Coder)
 
 Loading OASBUD ...
-  10 of 10 patients (hold-out patients only) in 306.7 ms
+  10 of 10 patients (hold-out patients only) in 441.3 ms
 
 Initialising ONNX session ...
   Input : input_1  ['BatchSize', 3, 224, 224]
@@ -27,14 +28,14 @@ PHASE 6 PIPELINE BENCHMARK
 
   Stage                     Mean     Std     Min     Max   ms
   ---------------------- ------- ------- ------- -------
-  Beamforming              16.15    7.11    9.87   35.88
-  Enhancement               7.73    2.92    3.97   14.54
-  Preprocess                0.04    0.00    0.04    0.05
-  ONNX Inference            2.05    0.13    1.88    2.25
-  --- Total ---            25.97    9.83   16.00   52.73
+  Beamforming              19.14    9.25   11.44   45.69
+  Enhancement              14.58    4.09    9.02   22.49
+  Preprocess                0.06    0.01    0.04    0.08
+  ONNX Inference            2.47    0.32    2.21    3.28
+  --- Total ---            36.27   12.69   24.02   70.82
 
-  Throughput (mean frame) : 38.5 fps
-  Throughput (p95  frame) : 23.8 fps
+  Throughput (mean frame) : 27.6 fps
+  Throughput (p95  frame) : 17.5 fps
 
   Pipeline accuracy (hold-out patients only) : 50.0%  (5/10)
   benign       recall=20.0%  precision=50.0%  (1/5)

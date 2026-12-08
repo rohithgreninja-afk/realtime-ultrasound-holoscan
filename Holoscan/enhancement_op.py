@@ -12,12 +12,18 @@ evaluation and the training images share one intensity mapping.
 Speckle filter: bilateral, DegreeOfSmoothing 0.1, SpatialSigma 2, selected in
 Phase3_Enhancement.m (results/enhancement_eval.md). bilateral_filter() follows
 MATLAB imbilatfilt: 9x9 neighbourhood, replicate padding, range kernel
-exp(-d^2 / (2 * DegreeOfSmoothing)) on intensities in [0, 1]. Runs on the GPU
-with cupy when available, numpy otherwise.
+exp(-d^2 / (2 * DegreeOfSmoothing)) on intensities in [0, 1].
+
+Backends, in order: the GPU Coder-generated CUDA library for
+MATLAB Codes/enhance_bmode.m (uint8 quantisation + imbilatfilt, built as
+enhance_bmode.so, see enhance_cuda.py), then a hand-written cupy kernel,
+then numpy. The active backend is printed at import.
 """
 import holoscan
 import numpy as np
 from PIL import Image
+from enhance_cuda import (cuda_available as _gpucoder_available,
+                          enhance_bmode_cuda, lib_path as _gpucoder_lib_path)
 
 try:
     import cupy as cp
@@ -44,9 +50,27 @@ try:
 except ImportError:
     cp = None
 
+# Backend order: GPU Coder-generated CUDA (MATLAB Codes/enhance_bmode.m,
+# loaded through enhance_cuda.py), then the cupy kernel, then numpy.
+if _gpucoder_available():
+    BACKEND = 'CUDA (GPU Coder)'
+elif cp is not None:
+    BACKEND = 'cupy (fallback)'
+else:
+    BACKEND = 'numpy (fallback)'
+print(f"EnhancementOp backend: {BACKEND}"
+      + (f" [{_gpucoder_lib_path()}]" if _gpucoder_available() else
+         f" (enhance_bmode.so not found at {_gpucoder_lib_path()})"))
+
 
 def bilateral_filter(img, degree_of_smoothing=0.1, spatial_sigma=2.0):
-    """imbilatfilt equivalent for a 2-D float image in [0, 1]."""
+    """imbilatfilt equivalent for a 2-D float image in [0, 1].
+
+    The GPU Coder library implements imbilatfilt(I, 0.1, 2) on the
+    uint8-quantised input, so it is used only for the default parameters;
+    callers in this pipeline always pass a uint8 image divided by 255."""
+    if _gpucoder_available() and degree_of_smoothing == 0.1 and spatial_sigma == 2.0:
+        return enhance_bmode_cuda(np.asarray(img, dtype=np.float64))
     r = int(np.ceil(2 * spatial_sigma))
     inv2ss, inv2dos = 1.0 / (2 * spatial_sigma ** 2), 1.0 / (2 * degree_of_smoothing)
     if cp is not None:

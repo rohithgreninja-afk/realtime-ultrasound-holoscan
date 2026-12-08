@@ -1,4 +1,5 @@
-aline CUDA library not found at <repo>/Holoscan/aline_reconstruct.so, falling back to scipy
+aline CUDA library not found at /nonexistent, falling back to scipy
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
 === Phase 6 Pipeline Benchmark ===
 OASBUD : ~/OASBUD.mat
 Model  : <repo>/MATLAB Codes/trainedMobileNetV2_mega.onnx
@@ -6,7 +7,7 @@ Output : <repo>/results/scipy_baseline/pipeline1_benchmark
 Beamforming backend : scipy (fallback)
 
 Loading OASBUD ...
-  60 of 100 patients (hold-out patients only) in 1856.9 ms
+  60 of 100 patients (hold-out patients only) in 4798.5 ms
 
 Initialising ONNX session ...
   Input : input_1  ['BatchSize', 3, 224, 224]
@@ -17,9 +18,9 @@ Warm-up (5 frames) ...
   Done.
 
 Timing 60 frames ...
-  20/60  last_frame=36.6 ms
-  40/60  last_frame=40.7 ms
-  60/60  last_frame=31.8 ms
+  20/60  last_frame=36.5 ms
+  40/60  last_frame=51.1 ms
+  60/60  last_frame=33.2 ms
 
 ==============================================================
 PHASE 6 PIPELINE BENCHMARK
@@ -30,14 +31,14 @@ PHASE 6 PIPELINE BENCHMARK
 
   Stage                     Mean     Std     Min     Max   ms
   ---------------------- ------- ------- ------- -------
-  Beamforming              25.25   12.50   12.19   71.67
-  Enhancement               8.46    2.52    3.88   14.94
-  Preprocess                0.05    0.01    0.03    0.07
-  ONNX Inference            3.38    0.84    2.15    4.93
-  --- Total ---            37.15   14.60   18.99   89.56
+  Beamforming              28.45   14.07   12.36   79.58
+  Enhancement              14.80    4.49    7.58   26.53
+  Preprocess                0.06    0.02    0.03    0.18
+  ONNX Inference            2.77    1.24    2.00   11.23
+  --- Total ---            46.10   18.39   21.98  108.36
 
-  Throughput (mean frame) : 26.9 fps
-  Throughput (p95  frame) : 16.1 fps
+  Throughput (mean frame) : 21.7 fps
+  Throughput (p95  frame) : 12.1 fps
 
   Pipeline accuracy (hold-out patients only) : 55.0%  (33/60)
   benign       recall=21.4%  precision=54.5%  (6/28)

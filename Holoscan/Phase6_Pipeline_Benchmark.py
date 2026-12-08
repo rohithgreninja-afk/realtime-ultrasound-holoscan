@@ -61,7 +61,7 @@ def beamform(rf):
     return np.power(env_norm, 0.3).astype(np.float32)
 
 def enhance(bmode):
-    """EnhancementOp: prepare_tile (uint8, 3x3 filter, resize 224x224, RGB)"""
+    """EnhancementOp: prepare_tile (uint8, bilateral filter (DoS 0.1, sigma 2), resize 224x224, RGB)"""
     return prepare_tile(bmode)
 
 def preprocess(image):

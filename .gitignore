@@ -1,10 +1,11 @@
-# MATLAB codegen build artifacts. Generated CUDA source for the two live
+# MATLAB codegen build artifacts. Generated CUDA source for the three live
 # GPU Coder targets is committed so the WSL2 .so can be built without MATLAB.
 MATLAB Codes/codegen/*
 !MATLAB Codes/codegen/lib/
 MATLAB Codes/codegen/lib/*
 !MATLAB Codes/codegen/lib/aline_reconstruct/
 !MATLAB Codes/codegen/lib/das_beamform_planewave/
+!MATLAB Codes/codegen/lib/enhance_bmode/
 MATLAB Codes/codegen/lib/*/*
 !MATLAB Codes/codegen/lib/*/*.cu
 !MATLAB Codes/codegen/lib/*/*.h
@@ -46,3 +47,6 @@ results/trainedMobileNetV2_mega.*
 results/cnn_split.mat
 results/simulink_cache/
 results/planewave_sample/
+
+# Default output folder of run_sample_demo.m
+results_local/

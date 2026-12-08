@@ -8,10 +8,25 @@ This operator's job is turning the raw beamformed sum into a viewable
 B-mode image: envelope detection, log compression, and the bilateral
 speckle filter selected in Phase3_Enhancement.m (DegreeOfSmoothing 0.1,
 SpatialSigma 2, same implementation as Holoscan/enhancement_op.py).
+
+The filter uses the same GPU Coder library as Pipeline 1
+(enhance_bmode.so, generated from MATLAB Codes/enhance_bmode.m and loaded
+through Holoscan/enhance_cuda.py; ENHANCE_CUDA_LIB_PATH overrides the
+location). The library was generated with variable-size inputs up to
+3000 x 510, which covers this pipeline's 400 x 300 image. cupy and numpy
+remain as fallbacks; the active backend is printed at import.
 """
+import os
+import sys
 import numpy as np
 import holoscan
 from scipy.signal import hilbert
+
+# Reuse Pipeline 1's binding (appended, so this folder's own operator
+# modules keep precedence over the same-named ones in Holoscan/).
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Holoscan'))
+from enhance_cuda import (cuda_available as _gpucoder_available,
+                          enhance_bmode_cuda, lib_path as _gpucoder_lib_path)
 
 try:
     import cupy as cp
@@ -38,9 +53,27 @@ try:
 except ImportError:
     cp = None
 
+# Backend order: GPU Coder-generated CUDA (MATLAB Codes/enhance_bmode.m,
+# loaded through enhance_cuda.py), then the cupy kernel, then numpy.
+if _gpucoder_available():
+    BACKEND = 'CUDA (GPU Coder)'
+elif cp is not None:
+    BACKEND = 'cupy (fallback)'
+else:
+    BACKEND = 'numpy (fallback)'
+print(f"EnhancementOp backend: {BACKEND}"
+      + (f" [{_gpucoder_lib_path()}]" if _gpucoder_available() else
+         f" (enhance_bmode.so not found at {_gpucoder_lib_path()})"))
+
 
 def bilateral_filter(img, degree_of_smoothing=0.1, spatial_sigma=2.0):
-    """imbilatfilt equivalent for a 2-D float image in [0, 1]."""
+    """imbilatfilt equivalent for a 2-D float image in [0, 1].
+
+    The GPU Coder library implements imbilatfilt(I, 0.1, 2) on the
+    uint8-quantised input, so it is used only for the default parameters;
+    callers in this pipeline always pass a uint8 image divided by 255."""
+    if _gpucoder_available() and degree_of_smoothing == 0.1 and spatial_sigma == 2.0:
+        return enhance_bmode_cuda(np.asarray(img, dtype=np.float64))
     r = int(np.ceil(2 * spatial_sigma))
     inv2ss, inv2dos = 1.0 / (2 * spatial_sigma ** 2), 1.0 / (2 * degree_of_smoothing)
     if cp is not None:
