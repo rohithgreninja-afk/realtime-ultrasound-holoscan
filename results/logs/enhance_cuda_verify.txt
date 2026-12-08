@@ -1,0 +1,18 @@
+Library  : ~/enhance_cuda_src/enhance_bmode.so
+Reference: <repo>/results_local/enhance_reference.mat (MATLAB imbilatfilt, DegreeOfSmoothing 0.1, SpatialSigma 2)
+ 1 43mw              : shape (1824, 510), max abs diff = 5.96e-07 (vs double imbilatfilt 5.66e-07), uint8 pixels changed = 9
+ 2 44zs              : shape (2080, 510), max abs diff = 7.75e-07 (vs double imbilatfilt 6.29e-07), uint8 pixels changed = 13
+ 3 46sm              : shape (1040, 510), max abs diff = 7.15e-07 (vs double imbilatfilt 7.27e-07), uint8 pixels changed = 12
+ 4 47sm              : shape (1568, 510), max abs diff = 6.56e-07 (vs double imbilatfilt 6.41e-07), uint8 pixels changed = 17
+ 5 49ez              : shape (1040, 510), max abs diff = 5.96e-07 (vs double imbilatfilt 7.11e-07), uint8 pixels changed = 7
+ 6 113hk             : shape (2080, 510), max abs diff = 5.96e-07 (vs double imbilatfilt 5.96e-07), uint8 pixels changed = 14
+ 7 114hd             : shape (2080, 510), max abs diff = 5.96e-07 (vs double imbilatfilt 6.68e-07), uint8 pixels changed = 15
+ 8 115r              : shape (2608, 510), max abs diff = 6.56e-07 (vs double imbilatfilt 5.70e-07), uint8 pixels changed = 8
+ 9 116r              : shape (1824, 510), max abs diff = 6.56e-07 (vs double imbilatfilt 6.47e-07), uint8 pixels changed = 8
+10 117r              : shape (1824, 510), max abs diff = 5.96e-07 (vs double imbilatfilt 5.83e-07), uint8 pixels changed = 12
+11 synthetic_400x300 : shape (400, 300), max abs diff = 7.15e-07 (vs double imbilatfilt 6.64e-07), uint8 pixels changed = 1
+
+Overall max abs diff across 11 image(s): 7.75e-07 (MATLAB enhance_bmode, single)
+Max abs diff vs double-precision imbilatfilt: 7.27e-07
+uint8 pixels changed vs double imbilatfilt: 116 of 9283680
+PASS: GPU Coder enhancement matches MATLAB within single-precision tolerance.
