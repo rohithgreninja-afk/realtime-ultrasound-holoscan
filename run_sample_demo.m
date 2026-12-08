@@ -16,6 +16,8 @@ function run_sample_demo()
 %   3. Phase7_PhasedArrayToolbox_RealData  (toolbox beamformers on real data)
 %   4. FK_Migration_MultiAngle_Test        (1 angle vs all angles in the file)
 %   5. Simulink/run_enhancement_subsystem  (functional Simulink model)
+%   6. export_labeler_groundtruth          (OASBUD lesion outlines as
+%                                           Medical Image Labeler ground truth)
 % Each script's own console output is shown after it finishes, followed by a
 % table of the key values against the values expected on the bundled sample.
 
@@ -54,6 +56,8 @@ steps = {
       'CNR improvement: [^\n]*',           'CNR improvement: 9.1% (3-angle sample; 63.4% needs all 75 angles)'
   'run_enhancement_subsystem',          simDir,  'run_enhancement_subsystem', ...
       'Simulink output: [^\n]*',           'Simulink output: 1824 x 510, range 10.51 to 247.38'
+  'export_labeler_groundtruth',         codeDir, 'export_labeler_groundtruth();', ...
+      'groundTruthMedical with [^\n]*',    'groundTruthMedical with 10 images and label definition "Lesion" ...'
 };
 
 nSteps = size(steps, 1);

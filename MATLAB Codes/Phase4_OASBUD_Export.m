@@ -97,6 +97,10 @@ fprintf('Malignant training images: %d\n', numel(dir(fullfile(outRoot,'malignant
 fprintf('Benign training images:    %d\n', numel(dir(fullfile(outRoot,'benign','*.png'))));
 
 function bmode = reconstruct(rf, gamma)
+    % envelope() (Signal Processing Toolbox) is not used: it returns each column's
+    % mean plus abs(hilbert(x - mean)), which differs from abs(hilbert(x)) on OASBUD
+    % RF (DC offset) and can go negative. abs(hilbert(...)) matches aline_reconstruct.m,
+    % the deployed pipeline and the images the CNN was trained on.
     env   = abs(hilbert(rf));
     bmode = (env / (max(env(:)) + 1e-12)) .^ gamma;
 end

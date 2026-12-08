@@ -184,6 +184,10 @@ else
         p = testPatients(i);
         % Same steps as the Holoscan pipeline: A-line envelope, power law,
         % uint8, bilateral filter (Phase 3 selection), bilinear resize to 224, gray to RGB.
+        % envelope() (Signal Processing Toolbox) is not used: it returns each column's
+        % mean plus abs(hilbert(x - mean)), which differs from abs(hilbert(x)) on OASBUD
+        % RF (DC offset) and can go negative. abs(hilbert(...)) matches aline_reconstruct.m,
+        % the deployed pipeline and the images the CNN was trained on.
         env   = abs(hilbert(double(data.data(p).rf1)));
         bmode = (env ./ (max(env(:)) + 1e-12)) .^ 0.3;
         img   = im2uint8(imbilatfilt(im2double(uint8(bmode * 255)), 'DegreeOfSmoothing', 0.1, 'SpatialSigma', 2));

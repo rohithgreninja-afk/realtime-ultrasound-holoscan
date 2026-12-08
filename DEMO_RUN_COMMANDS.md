@@ -1,6 +1,6 @@
 # Demo Run Commands
 
-For the MATLAB side on the bundled sample data, run `run_sample_demo` from the repository root in MATLAB R2024b; it needs no setup.
+For the MATLAB side on the bundled sample data, run `run_sample_demo` from the repository root in MATLAB R2024b; it needs no setup and runs six steps, including the Medical Image Labeler ground-truth export.
 
 Step-by-step commands to run both pipelines from a clean WSL2 environment. Both pipelines use already-built GPU Coder CUDA libraries (see the README Setup section to build them); these commands run the pipelines, they do not rebuild the libraries.
 
