@@ -1,4 +1,5 @@
 das_beamform_planewave CUDA library loaded from ~/das_planewave_src/das_beamform_planewave.so
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
 === Plane Wave Pipeline Benchmark ===
 Beamforming backend : CUDA (GPU Coder)
 Output              : <repo>/results/pipeline2_benchmark
@@ -12,10 +13,10 @@ Warm-up frame (JIT/first-call overhead)...
 Done.
 
 Timing 20 frames...
-  5/20  last_frame=309.9 ms
-  10/20  last_frame=528.3 ms
-  15/20  last_frame=517.4 ms
-  20/20  last_frame=559.4 ms
+  5/20  last_frame=759.9 ms
+  10/20  last_frame=676.3 ms
+  15/20  last_frame=831.5 ms
+  20/20  last_frame=897.7 ms
 
 ==============================================================
 PLANE WAVE PIPELINE BENCHMARK (per stage, single broadside angle)
@@ -25,14 +26,14 @@ PLANE WAVE PIPELINE BENCHMARK (per stage, single broadside angle)
 
   Stage              Mean      Std      Min      Max   ms
   -------------- -------- -------- -------- --------
-  Data load        419.17    86.60   270.62   555.78
-  Beamforming        7.68     0.79     6.94    10.48
-  Enhancement        8.20    17.66     3.27    85.12
-  Save              26.16    27.18    13.68   119.49
-  --- Total ---    461.27    83.23   304.92   587.95
+  Data load        628.45   150.96   341.27   914.61
+  Beamforming       10.72     3.01     7.08    17.50
+  Enhancement        8.47     1.78     5.67    14.24
+  Save              24.92     7.88    13.88    44.53
+  --- Total ---    672.66   150.22   403.46   963.92
 
-  Throughput (mean frame) : 2.2 fps
-  Beamforming share of total: 1.7%
+  Throughput (mean frame) : 1.5 fps
+  Beamforming share of total: 1.6%
 ==============================================================
 
 Saved: planewave_stage_latency_bar.png
