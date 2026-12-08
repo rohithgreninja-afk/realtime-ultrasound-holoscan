@@ -23,6 +23,18 @@ function results = Phase3_Enhancement(bmode, roi)
 % Selection rule: lowest mean rank over real CNR, gCNR, speckle SNR, edge
 % ratio and phantom PSNR, SSIM, gradient correlation at variance 0.05.
 %
+% Candidates: median 3x3, Wiener 5x5 and bilateral (Image Processing
+% Toolbox), imdiffusefilt (anisotropic diffusion, Image Processing Toolbox)
+% and specklefilt (speckle-reducing anisotropic diffusion for ultrasound,
+% Medical Imaging Toolbox). imdiffusefilt and specklefilt use their default
+% parameters.
+%
+% CLAHE study (not part of the ranking): adapthisteq applied after the
+% unfiltered and the bilateral-filtered image, scored with the same CNR,
+% gCNR and speckle SNR on real data and CNR on the phantom (variance 0.05).
+% CLAHE is a contrast stage rather than a denoiser and remaps intensities,
+% so PSNR and SSIM against the clean phantom are not meaningful for it.
+%
 % Output (RESULTS_DIR): enhancement_eval.mat, enhancement_eval.md,
 %                       figures/Phase3/*.png
 
@@ -42,6 +54,10 @@ if nargin == 0
     d   = load(oasbudPath);
     rec = d.data(arrayfun(@(s) string(s.id), d.data) == patientId);
     assert(isscalar(rec), 'OASBUD record %s not found in %s', patientId, oasbudPath);
+    % envelope() (Signal Processing Toolbox) is not used: it returns each column's
+    % mean plus abs(hilbert(x - mean)), which differs from abs(hilbert(x)) on OASBUD
+    % RF (DC offset) and can go negative. abs(hilbert(...)) matches aline_reconstruct.m,
+    % the deployed pipeline and the images the CNN was trained on.
     env   = abs(hilbert(double(rec.rf1)));
     bmode = uint8((env / (max(env(:)) + 1e-12)) .^ 0.3 * 255);
     % ROIs in pixel coordinates [row1 row2 col1 col2] of the 1824 x 510 image
@@ -53,13 +69,15 @@ if nargin == 0
 end
 img = im2double(bmode);
 
-%% Candidate filters (all Image Processing Toolbox)
-names = ["None", "Median 3x3", "Wiener 5x5", "Bilateral"];
+%% Candidate filters
+names = ["None", "Median 3x3", "Wiener 5x5", "Bilateral", "Aniso diffusion", "SRAD specklefilt"];
 filters = { ...
     @(I) I, ...
     @(I) im2double(medfilt2(im2uint8(I), [3 3])), ...
     @(I) im2double(wiener2(im2uint8(I), [5 5])), ...
-    @(I) imbilatfilt(I, 'DegreeOfSmoothing', 0.1, 'SpatialSigma', 2)};
+    @(I) imbilatfilt(I, 'DegreeOfSmoothing', 0.1, 'SpatialSigma', 2), ...
+    @(I) imdiffusefilt(I), ...
+    @(I) specklefilt(I)};
 nF = numel(names);
 
 %% Real-data metrics
@@ -100,6 +118,24 @@ for v = 1:numel(variances)
     end
 end
 
+%% CLAHE after filtering (reported, not ranked)
+claheNames = ["None + CLAHE", "Bilateral + CLAHE"];
+claheSrc   = [1, find(names == "Bilateral")];
+cnrC = zeros(1, 2); gcnrC = cnrC; ssnrC = cnrC; cnrCP = cnrC;
+rng(1);
+noisyC = imnoise(clean, 'speckle', 0.05);
+for c = 1:2
+    J = adapthisteq(filters{claheSrc(c)}(img));
+    claheOut{c} = J; %#ok<AGROW>
+    L = crop(J, roi.lesion); B = crop(J, roi.background); H = crop(J, roi.homogeneous);
+    cnrC(c)  = abs(mean(L) - mean(B)) / sqrt(var(L) + var(B));
+    gcnrC(c) = gcnr(L, B);
+    ssnrC(c) = mean(H) / std(H);
+    Jp = adapthisteq(filters{claheSrc(c)}(noisyC));
+    L = crop(Jp, phLesion); B = crop(Jp, phBack);
+    cnrCP(c) = abs(mean(L) - mean(B)) / sqrt(var(L) + var(B));
+end
+
 %% Selection among the real filters (column 1 is the unfiltered baseline)
 crit = [cnrR; gcnrR; ssnrR; egrR; psnrP(2,:); ssimP(2,:); gcorrP(2,:)];
 critNames = ["Real CNR","Real gCNR","Real speckle SNR","Real edge ratio", ...
@@ -114,16 +150,23 @@ meanRank = mean(ranks, 1);
 selected = names(best + 1);
 
 %% Print and save
-fprintf('\n%-28s', 'Metric'); fprintf('%14s', names); fprintf('\n');
+fprintf('\n%-28s', 'Metric'); fprintf('%18s', names); fprintf('\n');
 for k = 1:size(crit, 1)
-    fprintf('%-28s', critNames(k)); fprintf('%14.4f', crit(k, :)); fprintf('\n');
+    fprintf('%-28s', critNames(k)); fprintf('%18.4f', crit(k, :)); fprintf('\n');
 end
-fprintf('%-28s%14s', 'Mean rank (filters only)', '-'); fprintf('%14.2f', meanRank); fprintf('\n');
+fprintf('%-28s%18s', 'Mean rank (filters only)', '-'); fprintf('%18.2f', meanRank); fprintf('\n');
 fprintf('Selected filter: %s\n', selected);
+fprintf('\nCLAHE (adapthisteq) after filtering, not ranked:\n');
+for c = 1:2
+    fprintf('  %-20s real CNR %.4f  gCNR %.4f  speckle SNR %.4f  phantom CNR (v=0.05) %.4f\n', ...
+        claheNames(c), cnrC(c), gcnrC(c), ssnrC(c), cnrCP(c));
+end
 
 results = struct('names', names, 'cnrReal', cnrR, 'gcnrReal', gcnrR, 'speckleSNRReal', ssnrR, ...
     'edgeRatioReal', egrR, 'variances', variances, 'psnrPhantom', psnrP, 'ssimPhantom', ssimP, ...
-    'gradCorrPhantom', gcorrP, 'cnrPhantom', cnrP, 'meanRank', meanRank, 'selected', selected, 'roi', roi);
+    'gradCorrPhantom', gcorrP, 'cnrPhantom', cnrP, 'meanRank', meanRank, 'selected', selected, 'roi', roi, ...
+    'claheNames', claheNames, 'cnrRealCLAHE', cnrC, 'gcnrRealCLAHE', gcnrC, 'speckleSNRRealCLAHE', ssnrC, ...
+    'cnrPhantomCLAHE', cnrCP);
 save(fullfile(resultsDir, 'enhancement_eval.mat'), '-struct', 'results');
 
 fid = fopen(fullfile(resultsDir, 'enhancement_eval.md'), 'w');
@@ -143,6 +186,14 @@ for v = 1:numel(variances)
 end
 fprintf(fid, '\nMean rank over the seven criteria (1 is best): %s\n\nSelected filter: **%s**\n', ...
     strjoin(names(2:end) + " " + compose('%.2f', meanRank), ', '), selected);
+fprintf(fid, ['\n## CLAHE after filtering (reported, not ranked)\n\n`adapthisteq` with default settings, ' ...
+    'applied after the filter. Phantom CNR at speckle variance 0.05.\n\n' ...
+    '| Pipeline | Real CNR | Real gCNR | Real speckle SNR | Phantom CNR |\n|---|---|---|---|---|\n']);
+fprintf(fid, '| None | %.4f | %.4f | %.4f | %.4f |\n', cnrR(1), gcnrR(1), ssnrR(1), cnrP(2,1));
+fprintf(fid, '| Bilateral | %.4f | %.4f | %.4f | %.4f |\n', cnrR(claheSrc(2)), gcnrR(claheSrc(2)), ssnrR(claheSrc(2)), cnrP(2,claheSrc(2)));
+for c = 1:2
+    fprintf(fid, '| %s | %.4f | %.4f | %.4f | %.4f |\n', claheNames(c), cnrC(c), gcnrC(c), ssnrC(c), cnrCP(c));
+end
 fclose(fid);
 
 %% Figures (captured handles)
@@ -172,6 +223,15 @@ nexttile; imagesc(realOut{best + 1}, [0 1]); colormap gray; axis image off;
 title(sprintf('Selected: %s (mean rank %.2f)', selected, meanRank(best)));
 sgtitle(fig3, 'Phase 3 selected enhancement');
 saveas(fig3, fullfile(figDir, 'Phase3_Final_Summary.png'));
+
+fig4 = figure('Position', [50 50 1000 520]);
+tiledlayout(fig4, 1, 2, 'TileSpacing', 'compact');
+for c = 1:2
+    nexttile; imagesc(claheOut{c}, [0 1]); colormap gray; axis image off;
+    title(sprintf('%s\nCNR %.3f  gCNR %.3f', claheNames(c), cnrC(c), gcnrC(c)));
+end
+sgtitle(fig4, 'CLAHE (adapthisteq) after filtering, real data');
+saveas(fig4, fullfile(figDir, 'Phase3_CLAHE.png'));
 fprintf('Figures saved to %s\n', figDir);
 end
 
