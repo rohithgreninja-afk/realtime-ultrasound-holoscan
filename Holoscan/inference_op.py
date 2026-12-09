@@ -10,12 +10,19 @@
 #   separate exit route reduces malignant recall without clinical
 #   benefit.  Fix: p_clinical_benign = p_benign + p_normal,
 #   then decide malignant vs benign only.
+#
+# Backend: the GPU Coder-generated CUDA library for MATLAB Codes/cnn_predict.m
+# (cnn_predict.so, loaded through cnn_cuda.py) when it is present, otherwise
+# ONNX Runtime. Both take the same 224x224x3 tile, values 0-255, and return
+# softmax scores in class order benign, malignant, normal
+# (cnn_cuda_verify.py compares them).
 # =========================================================
 
 import os
 import holoscan
 import numpy as np
 import onnxruntime as ort
+from cnn_cuda import cuda_available as _cnn_cuda_available, cnn_predict_cuda, lib_path as _cnn_lib_path
 
 
 def binary_prediction(probs):
@@ -43,6 +50,12 @@ class InferenceOp(holoscan.core.Operator):
         spec.output('label')
 
     def start(self):
+        self.use_cuda = _cnn_cuda_available()
+        if self.use_cuda:
+            print(f'InferenceOp backend: CUDA (GPU Coder) [{_cnn_lib_path()}]')
+            print('Normal handling: p_normal absorbed into p_benign before decision.')
+            return
+        print(f'InferenceOp backend: ONNX Runtime (cnn_predict.so not found at {_cnn_lib_path()})')
         print(f'Loading ONNX model from {self.ONNX_PATH}')
         providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
         self.session    = ort.InferenceSession(self.ONNX_PATH, providers=providers)
@@ -59,6 +72,9 @@ class InferenceOp(holoscan.core.Operator):
         op_output.emit(label,      'label')
 
     def _infer(self, image):
+        if self.use_cuda:
+            probs = cnn_predict_cuda(image)
+            return probs.astype(np.float32), binary_prediction(probs)
         img_float = image.astype(np.float32)
         img_chw   = np.transpose(img_float, (2, 0, 1))
         img_batch = np.expand_dims(img_chw, axis=0)

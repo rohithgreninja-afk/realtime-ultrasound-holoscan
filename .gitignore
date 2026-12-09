@@ -1,4 +1,4 @@
-# MATLAB codegen build artifacts. Generated CUDA source for the three live
+# MATLAB codegen build artifacts. Generated CUDA source for the four live
 # GPU Coder targets is committed so the WSL2 .so can be built without MATLAB.
 MATLAB Codes/codegen/*
 !MATLAB Codes/codegen/lib/
@@ -6,11 +6,14 @@ MATLAB Codes/codegen/lib/*
 !MATLAB Codes/codegen/lib/aline_reconstruct/
 !MATLAB Codes/codegen/lib/das_beamform_planewave/
 !MATLAB Codes/codegen/lib/enhance_bmode/
+!MATLAB Codes/codegen/lib/cnn_predict/
 MATLAB Codes/codegen/lib/*/*
 !MATLAB Codes/codegen/lib/*/*.cu
 !MATLAB Codes/codegen/lib/*/*.h
 !MATLAB Codes/codegen/lib/*/*.cpp
 !MATLAB Codes/codegen/lib/*/*.hpp
+# Network weights read at run time by the generated CNN code
+!MATLAB Codes/codegen/lib/*/*.bin
 *.slxc
 slprj/
 

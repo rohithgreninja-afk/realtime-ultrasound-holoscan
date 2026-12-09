@@ -7,38 +7,40 @@ Output : <repo>/results/scipy_baseline/pipeline1_benchmark
 Beamforming backend : scipy (fallback)
 
 Loading OASBUD ...
-  60 of 100 patients (hold-out patients only) in 4798.5 ms
+  60 of 100 patients (hold-out patients only) in 3668.2 ms
 
 Initialising ONNX session ...
   Input : input_1  ['BatchSize', 3, 224, 224]
   Output: Logits_softmax
   EP    : CUDAExecutionProvider
+  Inference backend : CUDA (GPU Coder)
 
 Warm-up (5 frames) ...
   Done.
 
 Timing 60 frames ...
   20/60  last_frame=36.5 ms
-  40/60  last_frame=51.1 ms
-  60/60  last_frame=33.2 ms
+  40/60  last_frame=47.3 ms
+  60/60  last_frame=34.5 ms
 
 ==============================================================
 PHASE 6 PIPELINE BENCHMARK
 ==============================================================
   Execution provider  : CUDAExecutionProvider
   Beamforming backend : scipy (fallback)
+  Inference backend   : CUDA (GPU Coder)
   Frames timed        : 60 (hold-out patients only)
 
   Stage                     Mean     Std     Min     Max   ms
   ---------------------- ------- ------- ------- -------
-  Beamforming              28.45   14.07   12.36   79.58
-  Enhancement              14.80    4.49    7.58   26.53
+  Beamforming              22.93   10.87   11.33   65.65
+  Enhancement              13.09    4.00    7.56   28.15
   Preprocess                0.06    0.02    0.03    0.18
-  ONNX Inference            2.77    1.24    2.00   11.23
-  --- Total ---            46.10   18.39   21.98  108.36
+  CNN Inference             5.63    2.52    3.92   17.97
+  --- Total ---            41.72   14.47   23.49   92.06
 
-  Throughput (mean frame) : 21.7 fps
-  Throughput (p95  frame) : 12.1 fps
+  Throughput (mean frame) : 24.0 fps
+  Throughput (p95  frame) : 14.6 fps
 
   Pipeline accuracy (hold-out patients only) : 55.0%  (33/60)
   benign       recall=21.4%  precision=54.5%  (6/28)

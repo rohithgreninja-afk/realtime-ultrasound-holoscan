@@ -7,12 +7,13 @@ Output : /tmp/p1_sample/pipeline1_benchmark
 Beamforming backend : CUDA (GPU Coder)
 
 Loading OASBUD ...
-  10 of 10 patients (hold-out patients only) in 441.3 ms
+  10 of 10 patients (hold-out patients only) in 285.6 ms
 
 Initialising ONNX session ...
   Input : input_1  ['BatchSize', 3, 224, 224]
   Output: Logits_softmax
   EP    : CUDAExecutionProvider
+  Inference backend : CUDA (GPU Coder)
 
 Warm-up (5 frames) ...
   Done.
@@ -24,18 +25,19 @@ PHASE 6 PIPELINE BENCHMARK
 ==============================================================
   Execution provider  : CUDAExecutionProvider
   Beamforming backend : CUDA (GPU Coder)
+  Inference backend   : CUDA (GPU Coder)
   Frames timed        : 10 (hold-out patients only)
 
   Stage                     Mean     Std     Min     Max   ms
   ---------------------- ------- ------- ------- -------
-  Beamforming              19.14    9.25   11.44   45.69
-  Enhancement              14.58    4.09    9.02   22.49
-  Preprocess                0.06    0.01    0.04    0.08
-  ONNX Inference            2.47    0.32    2.21    3.28
-  --- Total ---            36.27   12.69   24.02   70.82
+  Beamforming              17.11    8.04   10.55   40.05
+  Enhancement              17.73   13.34    6.70   55.81
+  Preprocess                0.05    0.01    0.04    0.06
+  CNN Inference             4.64    0.48    3.90    5.62
+  --- Total ---            39.53   16.97   21.62   76.00
 
-  Throughput (mean frame) : 27.6 fps
-  Throughput (p95  frame) : 17.5 fps
+  Throughput (mean frame) : 25.3 fps
+  Throughput (p95  frame) : 13.9 fps
 
   Pipeline accuracy (hold-out patients only) : 50.0%  (5/10)
   benign       recall=20.0%  precision=50.0%  (1/5)
