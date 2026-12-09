@@ -3,7 +3,7 @@
 **MathWorks MATLAB-Simulink Challenge Project**
 Rohith Ram V | 24BCE0543 | B.Tech CSE | VIT Vellore
 
-An end-to-end pipeline for breast ultrasound: raw OASBUD RF data goes in, a benign or malignant decision comes out, deployed with NVIDIA Holoscan SDK on an RTX 4070 Laptop GPU, with reconstruction and enhancement accelerated by GPU Coder-generated CUDA. A second Holoscan pipeline runs plane-wave delay-and-sum beamforming on real per-element channel data. Every number in this README names the script that produces it and the saved output file it comes from; the [Reproduce](#reproduce) section lists the commands in order.
+An end-to-end pipeline for breast ultrasound: raw OASBUD RF data goes in, a benign or malignant decision comes out, deployed with NVIDIA Holoscan SDK on an RTX 4070 Laptop GPU, with reconstruction, enhancement and CNN inference all running as GPU Coder-generated CUDA. A second Holoscan pipeline runs plane-wave delay-and-sum beamforming on real per-element channel data. Every number in this README names the script that produces it and the saved output file it comes from; the [Reproduce](#reproduce) section lists the commands in order.
 
 This version answers the MathWorks review. `RESPONSE_TO_REVIEW.md` maps each review item to the commit that addresses it.
 
@@ -47,7 +47,8 @@ EnhancementOp       -- uint8 scaling -> bilateral filter -> resize 224x224 bilin
                         GPU Coder CUDA kernel if available, cupy / numpy fallback otherwise
      |
      v
-InferenceOp         -- ONNX MobileNetV2 via CUDAExecutionProvider, normal merged into benign
+InferenceOp         -- MobileNetV2, normal merged into benign
+                        GPU Coder CUDA if available, ONNX Runtime (CUDAExecutionProvider) otherwise
      |
      v
 OutputOp            -- record prediction, print summary, save results to RESULTS_DIR
@@ -132,23 +133,27 @@ For reference only, scoring all 100 OASBUD records, **including the 40 training 
 
 | Stage | CUDA beamforming (ms) | scipy beamforming (ms) |
 |---|---|---|
-| Beamforming | 17.22 | 28.45 |
-| Enhancement (bilateral, GPU Coder CUDA) | 13.54 | 14.80 |
-| Preprocess | 0.06 | 0.06 |
-| ONNX Inference | 2.42 | 2.77 |
-| **Total** | **33.25** | **46.10** |
-| Throughput (mean) | 30.1 fps | 21.7 fps |
-| Throughput (95th percentile) | 20.6 fps | 12.1 fps |
+| Beamforming | 13.42 | 22.93 |
+| Enhancement (bilateral, GPU Coder CUDA) | 11.51 | 13.09 |
+| Preprocess | 0.05 | 0.06 |
+| CNN inference (GPU Coder CUDA) | 5.25 | 5.63 |
+| **Total** | **30.24** | **41.72** |
+| Throughput (mean) | 33.1 fps | 24.0 fps |
+| Throughput (95th percentile) | 22.1 fps | 14.6 fps |
 
-Sources: `results/logs/pipeline1_benchmark_holdout.txt` and `results/logs/pipeline1_benchmark_holdout_scipy.txt`. Both runs use the GPU Coder enhancement library. Accuracy is identical with both backends (33/60), and the same as with the earlier cupy enhancement kernel.
+Sources: `results/logs/pipeline1_benchmark_holdout.txt` and `results/logs/pipeline1_benchmark_holdout_scipy.txt`. Both runs use the GPU Coder enhancement and CNN libraries. Accuracy is identical with both beamforming backends (33/60), and the same as with the earlier cupy enhancement kernel and with ONNX Runtime inference.
 
-These timings were measured on 8 December 2026, on mains power. The enhancement stage is slower than the earlier hand-written cupy kernel, which took 8.16 ms in the previous committed run (total 28.07 ms, 35.6 fps). Timed on its own on one 1824 x 510 frame, the GPU Coder filter takes about 6.8 ms and the cupy kernel about 1.7 ms (median of 50 calls each). The GPU Coder entry point runs in single precision because the generated double-precision version took about 23 ms on this GPU, which executes double-precision arithmetic at a small fraction of its single-precision rate.
+With ONNX Runtime for the CNN instead of the GPU Coder library (`results/logs/pipeline1_benchmark_holdout_onnx.txt`), the frame takes 31.04 ms (32.2 fps): inference is 2.24 ms against 5.25 ms for the GPU Coder CNN. The CNN was generated with `TargetLibrary 'none'`, which writes every layer as plain CUDA kernels instead of calling cuDNN, so ONNX Runtime's cuDNN path is faster; the generated code needs no cuDNN or TensorRT on the target.
+
+These timings were measured on 9 December 2026, on mains power. The enhancement stage is slower than the earlier hand-written cupy kernel, which took 8.16 ms in the previous committed run (total 28.07 ms, 35.6 fps). Timed on its own on one 1824 x 510 frame, the GPU Coder filter takes about 6.8 ms and the cupy kernel about 1.7 ms (median of 50 calls each). The GPU Coder entry point runs in single precision because the generated double-precision version took about 23 ms on this GPU, which executes double-precision arithmetic at a small fraction of its single-precision rate.
 
 ### GPU Coder CUDA acceleration
 
 The A-line reconstruction (`MATLAB Codes/aline_reconstruct.m`) is compiled to CUDA with GPU Coder and loaded into `BeamformingOp` through ctypes. On all 100 OASBUD patients the CUDA output matches the scipy reference with a largest absolute difference of 7.64e-13 (`Holoscan/aline_cuda_verify.py`, output `results/logs/aline_cuda_verify.txt`). `das_beamform.m` / `das_beamform.cu` is an earlier GPU Coder target implementing delay-and-sum; it is kept as a comparison method and is not used for OASBUD.
 
 The enhancement stage is also GPU Coder-generated. `MATLAB Codes/enhance_bmode.m` quantises the B-mode to uint8 levels and calls `imbilatfilt(I, 0.1, 2)` in single precision; `enhance_run_codegen.m` generates CUDA for it with a variable-size input of up to 3000 x 510, and the generated source is committed under `MATLAB Codes/codegen/lib/enhance_bmode/`. It is built as `enhance_bmode.so` in WSL2 with the `extern "C"` wrapper `Holoscan/enhance_bmode_c_wrapper.cpp` and called from `EnhancementOp` through ctypes (`Holoscan/enhance_cuda.py`). The cupy kernel and numpy remain as fallbacks, and the operator prints the active backend when it loads. `Holoscan/enhance_cuda_verify.py` compares the library with MATLAB on the 10 bundled patients and one 400 x 300 image: the largest absolute difference is 7.75e-7 against `enhance_bmode` run in MATLAB and 7.27e-7 against double-precision `imbilatfilt`, and 116 of 9,283,680 uint8 pixels change by one level (`results/logs/enhance_cuda_verify.txt`; the MATLAB reference comes from `MATLAB Codes/enhance_make_reference.m`).
+
+CNN inference is GPU Coder-generated too. `MATLAB Codes/cnn_predict.m` loads the trained MobileNetV2 with `coder.loadDeepLearningNetwork` and returns its softmax scores for a 224 x 224 x 3 tile; `cnn_run_codegen.m` generates it with `coder.DeepLearningConfig('TargetLibrary', 'none')`, which needs the GPU Coder Interface for Deep Learning Libraries support package but no cuDNN or TensorRT. The generated source, including the 16 weight files (`largeDnnConstants_*.bin`, 7.2 MB) that the code reads at run time, is committed under `MATLAB Codes/codegen/lib/cnn_predict/`. It is built as `cnn_predict.so` with `Holoscan/cnn_predict_c_wrapper.cpp` and called from `InferenceOp` through `Holoscan/cnn_cuda.py`, which points the generated code at the weight files through `CODER_DATA_PATH`; ONNX Runtime remains the fallback, and the operator prints the active backend. On the 10 bundled tiles the library agrees with the ONNX model on every 3-class and every benign/malignant decision, with a largest score difference of 1.92e-3 (`Holoscan/cnn_cuda_verify.py`, output `results/logs/cnn_cuda_verify.txt`), the same scale as the 2.73e-3 between ONNX Runtime and MATLAB.
 
 ---
 
@@ -269,7 +274,8 @@ Environment variables used:
 | `BUSI_PATH`, `BUS_UCLM_PATH`, `BUSBRA_PATH` | BUSI `Dataset_BUSI_with_GT`, BUS-UCLM folder with `INFO.csv`, BUSBRA folder with `bus_data.csv` |
 | `BREAST_IMG_PATH`, `BREAST_XLSX_PATH` | BrEaST image folder and clinical-data XLSX |
 | `PLANEWAVE_DATA_PATH` | CIRS040GSE folder (or `data/sample/planewave` for the bundled frame) |
-| `ALINE_CUDA_LIB_PATH`, `ENHANCE_CUDA_LIB_PATH`, `DAS_PLANEWAVE_CUDA_LIB_PATH` | Built `.so` files (optional, fallback code otherwise) |
+| `ALINE_CUDA_LIB_PATH`, `ENHANCE_CUDA_LIB_PATH`, `CNN_CUDA_LIB_PATH`, `DAS_PLANEWAVE_CUDA_LIB_PATH` | Built `.so` files (optional, fallback code otherwise) |
+| `CNN_CUDA_DATA_PATH` | Folder holding the CNN weight files `largeDnnConstants_*.bin` (default: the folder of `cnn_predict.so`) |
 | `MATLAB_SUPPORT_PACKAGES_ROOT` | Optional, only if the MobileNet-v2 / ONNX support packages are not on the MATLAB path |
 
 **MATLAB (Windows, from `MATLAB Codes/`):**
@@ -280,7 +286,7 @@ Environment variables used:
 4. `Phase3_Enhancement()` with `RESULTS_DIR`. Prints the metric table for the five filters, `Selected filter: Bilateral` and the CLAHE table. Writes `enhancement_eval.md` and `figures/Phase3/`.
 5. `Phase7_PhasedArrayToolbox_RealData` and `FK_Migration_MultiAngle_Test` with `PLANEWAVE_DATA_PATH`, `RESULTS_DIR`. With the full 75-angle CIRS040GSE download the second prints `CNR improvement: 63.4%`; with the bundled 3-angle sample (`PLANEWAVE_DATA_PATH=data/sample/planewave`) it prints `CNR improvement: 9.1%`. Writes `figures/Phase5/toolbox_tdb_vs_das.png` and `figures/Phase7/`.
 6. `Phase5_ReconstructionComparison` and `Phase5_BeamformingImproved` with `OASBUD_PATH` (optional), `RESULTS_DIR`. Comparison figures only.
-7. `aline_run_codegen`, `enhance_run_codegen` and `das_run_codegen_planewave` (GPU Coder, CUDA 12.6, VS2022). Write CUDA source to `codegen/lib/aline_reconstruct/`, `codegen/lib/enhance_bmode/` and `codegen/lib/das_beamform_planewave/`; the committed copies of that source are already there. Then `enhance_make_reference` with `RESULTS_DIR` (and `OASBUD_PATH`, optional) writes `enhance_reference.mat`, the MATLAB reference for `enhance_cuda_verify.py`, and prints `enhance_bmode (single) vs imbilatfilt (double): max abs diff 7.13e-07` on the bundled sample.
+7. `aline_run_codegen`, `enhance_run_codegen`, `cnn_run_codegen` and `das_run_codegen_planewave` (GPU Coder, CUDA 12.6, VS2022; `cnn_run_codegen` also needs the GPU Coder Interface for Deep Learning Libraries support package). Write CUDA source to `codegen/lib/aline_reconstruct/`, `codegen/lib/enhance_bmode/`, `codegen/lib/cnn_predict/` and `codegen/lib/das_beamform_planewave/`; the committed copies of that source are already there. Then `enhance_make_reference` with `RESULTS_DIR` (and `OASBUD_PATH`, optional) writes `enhance_reference.mat`, the MATLAB reference for `enhance_cuda_verify.py`, and prints `enhance_bmode (single) vs imbilatfilt (double): max abs diff 7.13e-07` on the bundled sample.
 8. From `Simulink/`: `run_enhancement_subsystem` with `RESULTS_DIR`. On the bundled sample (patient 43mw) prints `Simulink output: 1824 x 510, range 10.51 to 247.38`.
 
 **Holoscan (WSL2, Python 3.10, Holoscan 4.2.0):**
@@ -290,6 +296,7 @@ source ~/holoscan-env-310/bin/activate && ulimit -s 32768
 export RESULTS_DIR=/path/to/realtime-ultrasound-holoscan/results
 export ALINE_CUDA_LIB_PATH=/path/to/aline_reconstruct.so
 export ENHANCE_CUDA_LIB_PATH=/path/to/enhance_bmode.so
+export CNN_CUDA_LIB_PATH=/path/to/cnn_predict.so      # weight .bin files in the same folder
 export DAS_PLANEWAVE_CUDA_LIB_PATH=/path/to/das_beamform_planewave.so
 
 cd Holoscan
@@ -297,8 +304,11 @@ OASBUD_PATH=/path/to/OASBUD.mat python3 aline_cuda_verify.py
 #   -> Overall max abs diff across all patients: 7.64e-13
 python3 enhance_cuda_verify.py                  # needs RESULTS_DIR/enhance_reference.mat (MATLAB step 7)
 #   -> Overall max abs diff across 11 image(s): 7.75e-07 (MATLAB enhance_bmode, single)
+python3 cnn_cuda_verify.py
+#   -> Largest score difference across 10 tiles: 1.92e-03; 0 of 10 decisions differ
+#   -> Overall max abs diff across 11 image(s): 7.75e-07 (MATLAB enhance_bmode, single)
 OASBUD_PATH=/path/to/OASBUD.mat python3 Phase6_Pipeline_Benchmark.py
-#   -> Pipeline accuracy (hold-out patients only) : 55.0%  (33/60), total 33.25 ms, 30.1 fps
+#   -> Pipeline accuracy (hold-out patients only) : 55.0%  (33/60), total 30.24 ms, 33.1 fps
 python3 medical_imaging_pipeline.py 10          # bundled sample, 10 hold-out patients
 #   -> Overall accuracy : 50.0%  (5/10)
 
@@ -327,6 +337,7 @@ realtime-ultrasound-holoscan/
 │   ├── Phase6_CNN_Evaluation.m     Hold-out test set metrics and OASBUD hold-out evaluation
 │   ├── Phase3_Enhancement.m        Speckle filter comparison and selection
 │   ├── enhance_bmode.m             uint8 quantisation + imbilatfilt, GPU Coder entry point (both pipelines)
+│   ├── cnn_predict.m, cnn_run_codegen.m  MobileNetV2 GPU Coder entry point and its codegen script
 │   ├── enhance_run_codegen.m       GPU Coder script for enhance_bmode
 │   ├── enhance_make_reference.m    MATLAB reference for Holoscan/enhance_cuda_verify.py
 │   ├── export_labeler_groundtruth.m OASBUD lesion outlines as Medical Image Labeler ground truth
@@ -343,7 +354,7 @@ realtime-ultrasound-holoscan/
 │   ├── Phase7_PhasedArrayToolbox_RealData.m  Toolbox beamformers on real CIRS040GSE data
 │   ├── Phase5_ReconstructionComparison.m, Phase5_BeamformingImproved.m  OASBUD comparison methods
 │   ├── make_planewave_sample.m     Builds the bundled plane-wave sample
-│   ├── codegen/lib/                Generated CUDA source for aline_reconstruct, enhance_bmode and das_beamform_planewave
+│   ├── codegen/lib/                Generated CUDA source for aline_reconstruct, enhance_bmode, cnn_predict (with weights) and das_beamform_planewave
 │   ├── codegen/das_beamform*       Generated CUDA source for the earlier das_beamform target
 │   └── superseded/                 Earlier scripts kept for reference, each names its replacement
 │
@@ -352,6 +363,7 @@ realtime-ultrasound-holoscan/
 │   │   enhancement_op.py, inference_op.py, output_op.py
 │   ├── aline_cuda.py, aline_reconstruct_c_wrapper.cpp, aline_cuda_verify.py
 │   ├── enhance_cuda.py, enhance_bmode_c_wrapper.cpp, enhance_cuda_verify.py  (also used by Pipeline 2)
+│   ├── cnn_cuda.py, cnn_predict_c_wrapper.cpp, cnn_cuda_verify.py
 │   ├── Phase6_Pipeline_Benchmark.py
 │   └── requirements.txt
 │
@@ -374,7 +386,7 @@ realtime-ultrasound-holoscan/
 └── README.md
 ```
 
-`Holoscan/aline_reconstruct.so`, `Holoscan/enhance_bmode.so` and the plane-wave `.so` are not committed (platform-specific build output). Build them from the committed `codegen/lib/` sources as below; both pipelines fall back to other code if a library is missing. `results_local/` is the default output folder of `run_sample_demo` and is git-ignored.
+`Holoscan/aline_reconstruct.so`, `Holoscan/enhance_bmode.so`, `Holoscan/cnn_predict.so` and the plane-wave `.so` are not committed (platform-specific build output). Build them from the committed `codegen/lib/` sources as below; both pipelines fall back to other code if a library is missing. `results_local/` is the default output folder of `run_sample_demo` and is git-ignored.
 
 ---
 
@@ -429,9 +441,16 @@ cp "MATLAB Codes/codegen/lib/enhance_bmode/"* Holoscan/enhance_bmode_c_wrapper.c
 cp "/mnt/c/Program Files/MATLAB/R2024b/extern/include/tmwtypes.h" ~/enhance_cuda_src/
 cd ~/enhance_cuda_src
 nvcc -ccbin g++-13 -Xcompiler -fPIC -shared -o enhance_bmode.so *.cu *.cpp -I.
+
+# CNN library: the weight .bin files must stay next to cnn_predict.so (or set CNN_CUDA_DATA_PATH)
+mkdir -p ~/cnn_cuda_src
+cp "MATLAB Codes/codegen/lib/cnn_predict/"* Holoscan/cnn_predict_c_wrapper.cpp ~/cnn_cuda_src/
+cp "/mnt/c/Program Files/MATLAB/R2024b/extern/include/tmwtypes.h" ~/cnn_cuda_src/
+cd ~/cnn_cuda_src
+nvcc -ccbin g++-13 -Xcompiler -fPIC -shared -o cnn_predict.so *.cu *.cpp -I. -lcublas
 ```
 
-Build `das_beamform_planewave.so` the same way from `MATLAB Codes/codegen/lib/das_beamform_planewave/` plus `HoloscanPlaneWave/das_beamform_planewave_c_wrapper.cpp`, then run the three verify scripts from the Reproduce section before trusting the libraries.
+Build `das_beamform_planewave.so` the same way from `MATLAB Codes/codegen/lib/das_beamform_planewave/` plus `HoloscanPlaneWave/das_beamform_planewave_c_wrapper.cpp`, then run the four verify scripts from the Reproduce section before trusting the libraries.
 
 ### Holoscan (WSL2)
 
@@ -450,7 +469,7 @@ The full datasets [1]-[6] are not bundled because of their size; see the referen
 
 ## Critical Notes
 
-**ONNX inference in Python:** input `input_1`, raw float32 0 to 255, NCHW, no manual normalisation; output `Logits_softmax` is already softmax; class order benign, malignant, normal. The pipeline merges normal into benign before deciding.
+**ONNX inference in Python (fallback when `cnn_predict.so` is not present):** input `input_1`, raw float32 0 to 255, NCHW, no manual normalisation; output `Logits_softmax` is already softmax; class order benign, malignant, normal. The pipeline merges normal into benign before deciding.
 
 **OASBUD [1]:** RF depth varies per patient (1040 to 2864 rows), never hardcode it. `class` is 0 = benign, 1 = malignant. In Python use `record['class']` (`class` is a keyword). 40 MHz sampling, 0.30 mm pitch (Ultrasonix L14-5/38).
 
@@ -472,7 +491,7 @@ The demo video, recorded after the review changes, is hosted on YouTube (unliste
 
 ## Open items
 
-Two suggestions from the second review are not done. GPU Coder code generation for the CNN needs the GPU Coder Interface for Deep Learning Libraries support package, which is not installed on the development machine (`codegen` stops with "requires the GPU Coder Interface for Deep Learning Libraries support package"); the ONNX Runtime path stays the deployed inference. Kernel profiling with `gpuPerformanceAnalyzer` or `gpucoder.profile` was attempted: in R2024b both require the NVTX v1 SDK (`nvToolsExt64_1.lib` and `.dll`), which CUDA 12 no longer ships; Nsight Systems on Windows needs administrator rights; and Nsight Systems CUDA tracing under WSL2 records no kernels on this machine.
+One suggestion from the second review is not done. Kernel profiling with `gpuPerformanceAnalyzer` or `gpucoder.profile` was attempted: in R2024b both require the NVTX v1 SDK (`nvToolsExt64_1.lib` and `.dll`), which CUDA 12 no longer ships; Nsight Systems on Windows needs administrator rights; and Nsight Systems CUDA tracing under WSL2 records no kernels on this machine.
 
 `Project_Documentation_v2.0.docx` replaces the two earlier documents. The earlier PDF and DOCX draft were pre-review versions; they were removed from the repository and remain in git history. The README is the current source of truth.
 

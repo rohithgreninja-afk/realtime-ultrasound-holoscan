@@ -26,6 +26,7 @@ Your prompt should now start with `(holoscan-env-310)`.
 ```bash
 export ALINE_CUDA_LIB_PATH=/path/to/aline_reconstruct.so
 export ENHANCE_CUDA_LIB_PATH=/path/to/enhance_bmode.so
+export CNN_CUDA_LIB_PATH=/path/to/cnn_predict.so
 export DAS_PLANEWAVE_CUDA_LIB_PATH=/path/to/das_beamform_planewave.so
 export RESULTS_DIR=~/realtime-ultrasound-holoscan/results
 ```
@@ -41,7 +42,7 @@ python3 medical_imaging_pipeline.py 60
 python3 Phase6_Pipeline_Benchmark.py
 ```
 
-Both commands use only the 60 OASBUD hold-out patients. Confirm `CUDA (GPU Coder)` appears in the startup output for both the beamforming and the enhancement backend (`EnhancementOp backend: CUDA (GPU Coder)`), not `scipy (fallback)` or `cupy (fallback)`, before recording.
+Both commands use only the 60 OASBUD hold-out patients. Confirm `CUDA (GPU Coder)` appears in the startup output for the beamforming, enhancement and inference backends (`EnhancementOp backend: CUDA (GPU Coder)`, `InferenceOp backend: CUDA (GPU Coder)`), not `scipy (fallback)`, `cupy (fallback)` or `ONNX Runtime`, before recording.
 
 ## 5. Run Pipeline 2 (plane wave, real-time acceleration demonstration)
 
@@ -58,7 +59,7 @@ Without the full download, `PLANEWAVE_DATA_PATH=../data/sample/planewave` runs o
 
 These are the values in the committed logs under `results/logs/`. Timings vary with the machine and its load; accuracy does not.
 
-**Pipeline 1 benchmark** (`Phase6_Pipeline_Benchmark.py`, 60 hold-out patients, `results/logs/pipeline1_benchmark_holdout.txt`): beamforming 17.22 ms, enhancement (GPU Coder) 13.54 ms, ONNX inference 2.42 ms, total 33.25 ms, 30.1 fps mean throughput, pipeline accuracy (hold-out patients only) 55.0% (33/60).
+**Pipeline 1 benchmark** (`Phase6_Pipeline_Benchmark.py`, 60 hold-out patients, `results/logs/pipeline1_benchmark_holdout.txt`): beamforming 13.42 ms, enhancement (GPU Coder) 11.51 ms, CNN inference (GPU Coder) 5.25 ms, total 30.24 ms, 33.1 fps mean throughput, pipeline accuracy (hold-out patients only) 55.0% (33/60).
 
 **MATLAB CNN evaluation** (`Phase6_CNN_Evaluation.m`, separate from the pipeline, `results/cnn_eval.md`): 81.76% accuracy on the 636-image hold-out test set, malignant AUC-ROC 0.9105.
 

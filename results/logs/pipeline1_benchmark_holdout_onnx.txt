@@ -1,0 +1,55 @@
+aline CUDA library loaded from ~/project/aline_cuda_src/aline_reconstruct.so
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
+=== Phase 6 Pipeline Benchmark ===
+OASBUD : ~/OASBUD.mat
+Model  : <repo>/MATLAB Codes/trainedMobileNetV2_mega.onnx
+Output : /tmp/p1_onnx/pipeline1_benchmark
+Beamforming backend : CUDA (GPU Coder)
+
+Loading OASBUD ...
+  60 of 100 patients (hold-out patients only) in 3686.3 ms
+
+Initialising ONNX session ...
+  Input : input_1  ['BatchSize', 3, 224, 224]
+  Output: Logits_softmax
+  EP    : CUDAExecutionProvider
+  Inference backend : ONNX Runtime (CUDAExecutionProvider)
+
+Warm-up (5 frames) ...
+  Done.
+
+Timing 60 frames ...
+  20/60  last_frame=27.8 ms
+  40/60  last_frame=35.0 ms
+  60/60  last_frame=27.1 ms
+
+==============================================================
+PHASE 6 PIPELINE BENCHMARK
+==============================================================
+  Execution provider  : CUDAExecutionProvider
+  Beamforming backend : CUDA (GPU Coder)
+  Inference backend   : ONNX Runtime (CUDAExecutionProvider)
+  Frames timed        : 60 (hold-out patients only)
+
+  Stage                     Mean     Std     Min     Max   ms
+  ---------------------- ------- ------- ------- -------
+  Beamforming              15.60    4.79    9.60   36.19
+  Enhancement              13.13    4.92    7.06   28.54
+  Preprocess                0.05    0.01    0.03    0.07
+  CNN Inference             2.24    0.54    1.86    5.02
+  --- Total ---            31.04    8.94   18.98   62.96
+
+  Throughput (mean frame) : 32.2 fps
+  Throughput (p95  frame) : 22.3 fps
+
+  Pipeline accuracy (hold-out patients only) : 55.0%  (33/60)
+  benign       recall=21.4%  precision=54.5%  (6/28)
+  malignant    recall=84.4%  precision=55.1%  (27/32)
+  Prediction distribution : {np.str_('benign'): 11, np.str_('malignant'): 49}
+==============================================================
+  Saved: stage_latency_bar.png
+  Saved: per_frame_latency.png
+  Saved: stage_composition.png
+  Saved: benchmark_timing.npy
+
+Benchmark complete.

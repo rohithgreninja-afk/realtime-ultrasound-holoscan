@@ -26,6 +26,7 @@ from aline_cuda import aline_reconstruct_cuda, cuda_available
 from data_source_op import load_oasbud_records
 from enhancement_op import prepare_tile
 from inference_op import binary_prediction
+from cnn_cuda import cuda_available as cnn_cuda_available, cnn_predict_cuda
 
 # ---- Paths ----
 _THIS_DIR  = os.path.dirname(os.path.abspath(__file__))
@@ -96,7 +97,16 @@ input_name = session.get_inputs()[0].name
 active_ep  = session.get_providers()[0]
 print(f'  Input : {input_name}  {session.get_inputs()[0].shape}')
 print(f'  Output: {session.get_outputs()[0].name}')
-print(f'  EP    : {active_ep}\n')
+print(f'  EP    : {active_ep}')
+CNN_BACKEND = 'CUDA (GPU Coder)' if cnn_cuda_available() else f'ONNX Runtime ({active_ep})'
+print(f'  Inference backend : {CNN_BACKEND}\n')
+
+
+def infer(tile, img_batch):
+    """InferenceOp._infer -- GPU Coder CNN if available, ONNX Runtime otherwise"""
+    if cnn_cuda_available():
+        return cnn_predict_cuda(tile)
+    return session.run(None, {input_name: img_batch})[0][0]
 
 # ============================================================
 # Warm-up
@@ -104,7 +114,8 @@ print(f'  EP    : {active_ep}\n')
 print(f'Warm-up ({N_WARMUP} frames) ...')
 for i in range(N_WARMUP):
     rf = np.asarray(patients[i % n_patients]['rf1'], dtype=np.float64)
-    session.run(None, {input_name: preprocess(enhance(beamform(rf)))})
+    tile = enhance(beamform(rf))
+    infer(tile, preprocess(tile))
 print('  Done.\n')
 
 # ============================================================
@@ -137,7 +148,7 @@ for i, p in enumerate(patients):
     t_preproc[i] = (time.perf_counter() - t0) * 1000
 
     t0 = time.perf_counter()
-    probs = session.run(None, {input_name: img_batch})[0][0]
+    probs = infer(enhanced, img_batch)
     pred  = binary_prediction(probs)   # same decision as InferenceOp
     t_inference[i] = (time.perf_counter() - t0) * 1000
 
@@ -165,6 +176,7 @@ print('PHASE 6 PIPELINE BENCHMARK')
 print('=' * 62)
 print(f'  Execution provider  : {active_ep}')
 print(f'  Beamforming backend : {"CUDA (GPU Coder)" if cuda_available() else "scipy (fallback)"}')
+print(f'  Inference backend   : {CNN_BACKEND}')
 print(f'  Frames timed        : {n_patients} ({SUBSET})')
 print()
 print(f'  {"Stage":<22} {"Mean":>7} {"Std":>7} {"Min":>7} {"Max":>7}   ms')
@@ -174,7 +186,7 @@ stages = [
     ('Beamforming',     t_beamform),
     ('Enhancement',     t_enhance),
     ('Preprocess',      t_preproc),
-    ('ONNX Inference',  t_inference),
+    ('CNN Inference',   t_inference),
     ('--- Total ---',   t_total),
 ]
 for name, arr in stages:
@@ -202,7 +214,7 @@ print('=' * 62)
 # ============================================================
 # Figure 1: Stage latency bar chart with error bars
 # ============================================================
-stage_names  = ['Beamforming', 'Enhancement', 'Preprocess', 'ONNX Inference']
+stage_names  = ['Beamforming', 'Enhancement', 'Preprocess', 'CNN Inference']
 stage_arrays = [t_beamform,    t_enhance,     t_preproc,    t_inference]
 means = [a.mean() for a in stage_arrays]
 stds  = [a.std()  for a in stage_arrays]

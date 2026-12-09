@@ -1,7 +1,7 @@
 [info] [fragment.cpp:1142] Loading extensions from configs...
 [info] [gxf_executor.cpp:566] Creating context
 [info] [gxf_executor.cpp:2780] Activating Graph...
-[info] [entity_pool.cpp:134] EntityPool::GetShared: created new shared pool for context 0x3436a370 with capacity 256
+[info] [entity_pool.cpp:134] EntityPool::GetShared: created new shared pool for context 0x1777d800 with capacity 256
 [info] [gxf_executor.cpp:2921] Running Graph...
 [info] [gxf_executor.cpp:2923] Waiting for completion...
 [info] [greedy_scheduler.cpp:191] Scheduling 5 entities
@@ -18,8 +18,7 @@ Output : binary (benign / malignant), normal absorbed into benign
 
 Dataset loaded: 10 of 10 patient records (hold-out patients only)
 BeamformingOp ready -- A-line mode, CUDA (GPU Coder)
-Loading ONNX model from <repo>/MATLAB Codes/trainedMobileNetV2_mega.onnx
-Model loaded. Input: input_1 | EP: CUDAExecutionProvider
+InferenceOp backend: CUDA (GPU Coder) [~/cnn_cuda_src/cnn_predict.so]
 Normal handling: p_normal absorbed into p_benign before decision.
 
 ================================================================
@@ -30,7 +29,7 @@ Frame  True         Predicted    Confidence  OK?
 Frame 1/10 emitted | Label: benign | RF shape: (1824, 510)
 1      benign       benign            99.4%  OK
 Frame 2/10 emitted | Label: benign | RF shape: (2080, 510)
-2      benign       malignant         61.1%  --
+2      benign       malignant         60.9%  --
 Frame 3/10 emitted | Label: benign | RF shape: (1040, 510)
 3      benign       malignant        100.0%  --
 Frame 4/10 emitted | Label: benign | RF shape: (1568, 510)
@@ -40,13 +39,13 @@ Frame 5/10 emitted | Label: benign | RF shape: (1040, 510)
 Frame 6/10 emitted | Label: malignant | RF shape: (2080, 510)
 6      malignant    malignant        100.0%  OK
 Frame 7/10 emitted | Label: malignant | RF shape: (2080, 510)
-7      malignant    malignant         90.2%  OK
+7      malignant    malignant         90.3%  OK
 Frame 8/10 emitted | Label: malignant | RF shape: (2608, 510)
 8      malignant    malignant         99.9%  OK
 Frame 9/10 emitted | Label: malignant | RF shape: (1824, 510)
 9      malignant    malignant        100.0%  OK
 Frame 10/10 emitted | Label: malignant | RF shape: (1824, 510)
-10     malignant    benign            71.4%  --
+10     malignant    benign            71.5%  --
 ================================================================
   Pipeline Summary
 ================================================================
@@ -55,9 +54,9 @@ Frame 10/10 emitted | Label: malignant | RF shape: (1824, 510)
   Malignant recall    : 80.0%  (4/5  caught)
   Benign recall       : 20.0%  (1/5  caught)
   Missed cancers      : 1
-  Avg frame latency   : 42.4 ms
-  Throughput          : 14.2 fps
-  Total time          : 0.71 s
+  Avg frame latency   : 38.9 ms
+  Throughput          : 20.3 fps
+  Total time          : 0.49 s
 ================================================================
 Results saved to /tmp/p1_app/pipeline_results.npy
 [info] [gxf_executor.cpp:601] Destroying context

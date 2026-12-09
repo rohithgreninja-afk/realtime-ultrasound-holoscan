@@ -1,0 +1,18 @@
+EnhancementOp backend: CUDA (GPU Coder) [~/enhance_cuda_src/enhance_bmode.so]
+Library: ~/cnn_cuda_src/cnn_predict.so
+ONNX   : <repo>/MATLAB Codes/trainedMobileNetV2_mega.onnx
+43mw     ONNX [0.9939 0.0061 0.    ]  GPU Coder [0.9941 0.0059 0.    ]  max diff 1.30e-04
+44zs     ONNX [0.3886 0.6114 0.    ]  GPU Coder [0.3905 0.6095 0.    ]  max diff 1.92e-03
+46sm     ONNX [0. 1. 0.]  GPU Coder [0. 1. 0.]  max diff 5.36e-11
+47sm     ONNX [0. 1. 0.]  GPU Coder [0. 1. 0.]  max diff 8.34e-07
+49ez     ONNX [0.0197 0.9803 0.    ]  GPU Coder [0.0202 0.9798 0.    ]  max diff 5.22e-04
+113hk    ONNX [2.000e-04 9.998e-01 0.000e+00]  GPU Coder [2.000e-04 9.998e-01 0.000e+00]  max diff 1.80e-06
+114hd    ONNX [9.760e-02 9.023e-01 1.000e-04]  GPU Coder [9.740e-02 9.025e-01 1.000e-04]  max diff 1.93e-04
+115r     ONNX [6.000e-04 9.987e-01 7.000e-04]  GPU Coder [6.000e-04 9.987e-01 6.000e-04]  max diff 1.75e-05
+116r     ONNX [0.     0.9999 0.    ]  GPU Coder [0.     0.9999 0.    ]  max diff 2.50e-06
+117r     ONNX [0.7141 0.2859 0.    ]  GPU Coder [0.7151 0.2849 0.    ]  max diff 9.83e-04
+
+Largest score difference across 10 tiles: 1.92e-03
+3-class decisions that differ: 0 of 10; pipeline (benign/malignant) decisions that differ: 0 of 10
+Mean time per call: GPU Coder 4.20 ms, ONNX Runtime (CUDAExecutionProvider) 1.88 ms
+PASS: GPU Coder CNN matches the ONNX model.
